@@ -1,0 +1,2025 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>個人記帳與財務管理</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary-color: #4f46e5;
+            --success-color: #10b981;
+            --danger-color: #ef4444;
+            --warning-color: #f59e0b;
+            --info-color: #3b82f6;
+            --dark-color: #1f2937;
+            --light-bg: #f9fafb;
+            --border-color: #e5e7eb;
+        }
+
+        body {
+            background-color: var(--light-bg);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        .navbar {
+            background-color: white;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        }
+
+        .nav-tabs {
+            border-bottom: 2px solid var(--border-color);
+            background-color: white;
+            padding: 0 1rem;
+        }
+
+        .nav-tabs .nav-link {
+            color: #6b7280;
+            border: none;
+            padding: 1rem 1.5rem;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+
+        .nav-tabs .nav-link:hover {
+            color: var(--primary-color);
+            background-color: transparent;
+        }
+
+        .nav-tabs .nav-link.active {
+            color: var(--primary-color);
+            background-color: transparent;
+            border-bottom: 3px solid var(--primary-color);
+        }
+
+        .card {
+            border: 1px solid var(--border-color);
+            border-radius: 0.75rem;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+            transition: all 0.3s ease;
+        }
+
+        .card:hover {
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, var(--primary-color), #6366f1);
+            color: white;
+            border: none;
+        }
+
+        .stat-card.success {
+            background: linear-gradient(135deg, var(--success-color), #34d399);
+        }
+
+        .stat-card.danger {
+            background: linear-gradient(135deg, var(--danger-color), #f87171);
+        }
+
+        .stat-card.warning {
+            background: linear-gradient(135deg, var(--warning-color), #fbbf24);
+        }
+
+        .btn-primary {
+            background-color: var(--primary-color);
+            border-color: var(--primary-color);
+        }
+
+        .btn-primary:hover {
+            background-color: #4338ca;
+            border-color: #4338ca;
+        }
+
+        .transaction-item {
+            border-bottom: 1px solid var(--border-color);
+            padding: 1rem 0;
+            transition: background-color 0.2s ease;
+        }
+
+        .transaction-item:hover {
+            background-color: #f3f4f6;
+        }
+
+        .transaction-item:last-child {
+            border-bottom: none;
+        }
+
+        .account-balance {
+            font-size: 1.5rem;
+            font-weight: 600;
+        }
+
+        .category-badge {
+            display: inline-block;
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.875rem;
+            font-weight: 500;
+        }
+
+        .modal-content {
+            border-radius: 1rem;
+        }
+
+        .form-control:focus, .form-select:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 0.2rem rgba(79, 70, 229, 0.25);
+        }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+            margin: 1rem 0;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 3rem;
+            color: #9ca3af;
+        }
+
+        .empty-state i {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+        }
+
+        @media (max-width: 768px) {
+            .nav-tabs .nav-link {
+                padding: 0.75rem 1rem;
+                font-size: 0.875rem;
+            }
+            
+            .stat-card {
+                margin-bottom: 1rem;
+            }
+        }
+
+        .fade-in {
+            animation: fadeIn 0.3s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .loading-spinner {
+            display: inline-block;
+            width: 1rem;
+            height: 1rem;
+            border: 2px solid #f3f3f3;
+            border-top: 2px solid var(--primary-color);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <!-- 導航欄 -->
+    <nav class="navbar navbar-expand-lg navbar-light sticky-top">
+        <div class="container-fluid">
+            <a class="navbar-brand fw-bold" href="#">
+                <i class="bi bi-wallet2 me-2"></i>個人記帳管理
+            </a>
+            <div class="ms-auto d-flex align-items-center">
+                <span class="me-3">總資產：</span>
+                <span class="fw-bold fs-5" id="totalAssets">NT$ 0</span>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 標籤頁導航 -->
+    <ul class="nav nav-tabs" id="mainTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active" id="dashboard-tab" data-bs-toggle="tab" data-bs-target="#dashboard" type="button" role="tab">
+                <i class="bi bi-speedometer2 me-1"></i>儀錶板
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="accounts-tab" data-bs-toggle="tab" data-bs-target="#accounts" type="button" role="tab">
+                <i class="bi bi-piggy-bank me-1"></i>帳戶管理
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="income-tab" data-bs-toggle="tab" data-bs-target="#income" type="button" role="tab">
+                <i class="bi bi-plus-circle me-1"></i>收入記錄
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="expense-tab" data-bs-toggle="tab" data-bs-target="#expense" type="button" role="tab">
+                <i class="bi bi-dash-circle me-1"></i>支出記錄
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="reports-tab" data-bs-toggle="tab" data-bs-target="#reports" type="button" role="tab" onclick="handleReportsTabShow()">
+                <i class="bi bi-graph-up me-1"></i>統計報表
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="settings-tab" data-bs-toggle="tab" data-bs-target="#settings" type="button" role="tab">
+                <i class="bi bi-gear me-1"></i>設定
+            </button>
+        </li>
+    </ul>
+
+    <!-- 標籤頁內容 -->
+    <div class="tab-content" id="mainTabContent">
+        <!-- 儀錶板 -->
+        <div class="tab-pane fade show active" id="dashboard" role="tabpanel">
+            <div class="container-fluid mt-4">
+                <div class="row g-3 mb-4">
+                    <div class="col-md-3">
+                        <div class="card stat-card">
+                            <div class="card-body">
+                                <h6 class="card-title mb-2">總資產</h6>
+                                <h3 class="mb-0" id="dashboardTotalAssets">NT$ 0</h3>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card stat-card success">
+                            <div class="card-body">
+                                <h6 class="card-title mb-2">本月收入</h6>
+                                <h3 class="mb-0" id="dashboardMonthIncome">NT$ 0</h3>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card stat-card danger">
+                            <div class="card-body">
+                                <h6 class="card-title mb-2">本月支出</h6>
+                                <h3 class="mb-0" id="dashboardMonthExpense">NT$ 0</h3>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card stat-card warning">
+                            <div class="card-body">
+                                <h6 class="card-title mb-2">本月結餘</h6>
+                                <h3 class="mb-0" id="dashboardMonthBalance">NT$ 0</h3>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header d-flex justify-content-between align-items-center">
+                                <h5 class="mb-0">帳戶概覽</h5>
+                                <button class="btn btn-sm btn-outline-primary" onclick="showAddAccountModal()">
+                                    <i class="bi bi-plus-circle me-1"></i>新增帳戶
+                                </button>
+                            </div>
+                            <div class="card-body">
+                                <div id="accountsOverview">
+                                    <div class="empty-state">
+                                        <i class="bi bi-inbox"></i>
+                                        <p>尚無帳戶記錄</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header d-flex justify-content-between align-items-center">
+                                <h5 class="mb-0">最近交易</h5>
+                                <select class="form-select form-select-sm" style="width: auto;" id="recentTransactionFilter" onchange="updateRecentTransactions()">
+                                    <option value="3">最近3筆</option>
+                                    <option value="week">最近一週</option>
+                                    <option value="month">最近一個月</option>
+                                    <option value="year">最近一年</option>
+                                </select>
+                            </div>
+                            <div class="card-body">
+                                <div id="recentTransactions">
+                                    <div class="empty-state">
+                                        <i class="bi bi-clock-history"></i>
+                                        <p>尚無交易記錄</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 帳戶管理 -->
+        <div class="tab-pane fade" id="accounts" role="tabpanel">
+            <div class="container-fluid mt-4">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">帳戶列表</h5>
+                        <button class="btn btn-primary" onclick="showAddAccountModal()">
+                            <i class="bi bi-plus-circle me-1"></i>新增帳戶
+                        </button>
+                    </div>
+                    <div class="card-body">
+                        <div id="accountsList">
+                            <div class="empty-state">
+                                <i class="bi bi-piggy-bank"></i>
+                                <p>尚無帳戶記錄</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 收入記錄 -->
+        <div class="tab-pane fade" id="income" role="tabpanel">
+            <div class="container-fluid mt-4">
+                <div class="card mb-4">
+                    <div class="card-header">
+                        <h5 class="mb-0">新增收入</h5>
+                    </div>
+                    <div class="card-body">
+                        <form id="incomeForm" onsubmit="addIncome(event)">
+                            <div class="row g-3">
+                                <div class="col-md-3">
+                                    <label class="form-label">金額</label>
+                                    <input type="number" class="form-control" id="incomeAmount" required step="0.01">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label">日期</label>
+                                    <input type="datetime-local" class="form-control" id="incomeDate" required>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label">帳戶</label>
+                                    <select class="form-select" id="incomeAccount" required>
+                                        <option value="">請選擇帳戶</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label">分類</label>
+                                    <select class="form-select" id="incomeCategory" required>
+                                        <option value="">請選擇分類</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">備註</label>
+                                    <input type="text" class="form-control" id="incomeNote">
+                                </div>
+                                <div class="col-md-6 d-flex align-items-end">
+                                    <button type="submit" class="btn btn-primary w-100">
+                                        <i class="bi bi-plus-circle me-1"></i>新增收入
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">收入記錄</h5>
+                        <select class="form-select form-select-sm" style="width: auto;" id="incomeRecordFilter" onchange="updateIncomeRecords()">
+                            <option value="3">最近3筆</option>
+                            <option value="week">最近一週</option>
+                            <option value="month">最近一個月</option>
+                            <option value="year">最近一年</option>
+                            <option value="all">全部記錄</option>
+                        </select>
+                    </div>
+                    <div class="card-body">
+                        <div id="incomeRecords">
+                            <div class="empty-state">
+                                <i class="bi bi-plus-circle"></i>
+                                <p>尚無收入記錄</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 支出記錄 -->
+        <div class="tab-pane fade" id="expense" role="tabpanel">
+            <div class="container-fluid mt-4">
+                <div class="card mb-4">
+                    <div class="card-header">
+                        <h5 class="mb-0">新增支出</h5>
+                    </div>
+                    <div class="card-body">
+                        <form id="expenseForm" onsubmit="addExpense(event)">
+                            <div class="row g-3">
+                                <div class="col-md-3">
+                                    <label class="form-label">金額</label>
+                                    <input type="number" class="form-control" id="expenseAmount" required step="0.01">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label">日期</label>
+                                    <input type="datetime-local" class="form-control" id="expenseDate" required>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label">帳戶</label>
+                                    <select class="form-select" id="expenseAccount" required>
+                                        <option value="">請選擇帳戶</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label">分類</label>
+                                    <select class="form-select" id="expenseCategory" required>
+                                        <option value="">請選擇分類</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">備註</label>
+                                    <input type="text" class="form-control" id="expenseNote">
+                                </div>
+                                <div class="col-md-6 d-flex align-items-end">
+                                    <button type="submit" class="btn btn-primary w-100">
+                                        <i class="bi bi-dash-circle me-1"></i>新增支出
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">支出記錄</h5>
+                        <select class="form-select form-select-sm" style="width: auto;" id="expenseRecordFilter" onchange="updateExpenseRecords()">
+                            <option value="3">最近3筆</option>
+                            <option value="week">最近一週</option>
+                            <option value="month">最近一個月</option>
+                            <option value="year">最近一年</option>
+                            <option value="all">全部記錄</option>
+                        </select>
+                    </div>
+                    <div class="card-body">
+                        <div id="expenseRecords">
+                            <div class="empty-state">
+                                <i class="bi bi-dash-circle"></i>
+                                <p>尚無支出記錄</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 統計報表 -->
+        <div class="tab-pane fade" id="reports" role="tabpanel">
+            <div class="container-fluid mt-4">
+                <div class="card mb-4">
+                    <div class="card-header">
+                        <h5 class="mb-0">報表類型</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="btn-group" role="group">
+                            <input type="radio" class="btn-check" name="reportType" id="dailyReport" value="daily" checked onchange="updateReport()">
+                            <label class="btn btn-outline-primary" for="dailyReport">日報表</label>
+                            
+                            <input type="radio" class="btn-check" name="reportType" id="weeklyReport" value="weekly" onchange="updateReport()">
+                            <label class="btn btn-outline-primary" for="weeklyReport">週報表</label>
+                            
+                            <input type="radio" class="btn-check" name="reportType" id="monthlyReport" value="monthly" onchange="updateReport()">
+                            <label class="btn btn-outline-primary" for="monthlyReport">月報表</label>
+                            
+                            <input type="radio" class="btn-check" name="reportType" id="yearlyReport" value="yearly" onchange="updateReport()">
+                            <label class="btn btn-outline-primary" for="yearlyReport">年報表</label>
+                        </div>
+                        
+                        <div class="mt-3" id="dateSelector">
+                            <!-- 動態生成日期選擇器 -->
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-md-8">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5 class="mb-0">收支趨勢圖</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="chart-container">
+                                    <canvas id="trendChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card">
+                            <div class="card-header d-flex justify-content-between align-items-center">
+                                <h5 class="mb-0">分類占比</h5>
+                                <select class="form-select form-select-sm" style="width: auto;" id="categoryType" onchange="updateCategoryChart()">
+                                    <option value="expense">支出分類</option>
+                                    <option value="income">收入分類</option>
+                                </select>
+                            </div>
+                            <div class="card-body">
+                                <div class="chart-container">
+                                    <canvas id="categoryChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row g-3 mt-3">
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5 class="mb-0">帳戶餘額</h5>
+                            </div>
+                            <div class="card-body">
+                                <div id="reportAccountBalances">
+                                    <div class="empty-state">
+                                        <i class="bi bi-piggy-bank"></i>
+                                        <p>尚無帳戶記錄</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5 class="mb-0">統計摘要</h5>
+                            </div>
+                            <div class="card-body">
+                                <div id="reportSummary">
+                                    <div class="empty-state">
+                                        <i class="bi bi-graph-up"></i>
+                                        <p>尚無數據</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 設定 -->
+        <div class="tab-pane fade" id="settings" role="tabpanel">
+            <div class="container-fluid mt-4">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5 class="mb-0">收入分類管理</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="mb-3">
+                                    <div class="input-group">
+                                        <input type="text" class="form-control" id="newIncomeCategory" placeholder="新增收入分類">
+                                        <button class="btn btn-primary" onclick="addIncomeCategory()">
+                                            <i class="bi bi-plus-circle"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div id="incomeCategoriesList"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5 class="mb-0">支出分類管理</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="mb-3">
+                                    <div class="input-group">
+                                        <input type="text" class="form-control" id="newExpenseCategory" placeholder="新增支出分類">
+                                        <button class="btn btn-primary" onclick="addExpenseCategory()">
+                                            <i class="bi bi-plus-circle"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div id="expenseCategoriesList"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card mt-4">
+                    <div class="card-header">
+                        <h5 class="mb-0">資料管理</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <button class="btn btn-success w-100" onclick="exportData('json')">
+                                    <i class="bi bi-download me-1"></i>匯出資料 (JSON)
+                                </button>
+                            </div>
+                            <div class="col-md-4">
+                                <button class="btn btn-info w-100" onclick="exportData('csv')">
+                                    <i class="bi bi-file-earmark-spreadsheet me-1"></i>匯出資料 (CSV)
+                                </button>
+                            </div>
+                            <div class="col-md-4">
+                                <button class="btn btn-danger w-100" onclick="clearAllData()">
+                                    <i class="bi bi-trash me-1"></i>清除所有資料
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 新增/編輯帳戶 Modal -->
+    <div class="modal fade" id="accountModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="accountModalTitle">新增帳戶</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="accountForm" onsubmit="saveAccount(event)">
+                        <input type="hidden" id="accountId">
+                        <div class="mb-3">
+                            <label class="form-label">帳戶名稱</label>
+                            <input type="text" class="form-control" id="accountName" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">初始餘額</label>
+                            <input type="number" class="form-control" id="accountBalance" required step="0.01" value="0">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">幣別</label>
+                            <select class="form-select" id="accountCurrency" required>
+                                <option value="NT$">新台幣 (NT$)</option>
+                                <option value="US$">美元 (US$)</option>
+                                <option value="¥">日圓 (¥)</option>
+                                <option value="€">歐元 (€)</option>
+                            </select>
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100">儲存</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 編輯交易 Modal -->
+    <div class="modal fade" id="transactionModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="transactionModalTitle">編輯交易</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="transactionForm" onsubmit="saveTransaction(event)">
+                        <input type="hidden" id="transactionId">
+                        <input type="hidden" id="transactionType">
+                        <div class="mb-3">
+                            <label class="form-label">金額</label>
+                            <input type="number" class="form-control" id="editAmount" required step="0.01">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">日期</label>
+                            <input type="datetime-local" class="form-control" id="editDate" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">帳戶</label>
+                            <select class="form-select" id="editAccount" required>
+                                <option value="">請選擇帳戶</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">分類</label>
+                            <select class="form-select" id="editCategory" required>
+                                <option value="">請選擇分類</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">備註</label>
+                            <input type="text" class="form-control" id="editNote">
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100">儲存</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // 全局變數
+        let accounts = [];
+        let incomeRecords = [];
+        let expenseRecords = [];
+        let categories = {
+            income: ['薪水', '家教', '股息', '獎金', '禮金', '其他'],
+            expense: ['飲食', '交通', '娛樂', '學習', '工具', '醫療', '其他']
+        };
+        let trendChart = null;
+        let categoryChart = null;
+        let chartsInitialized = false;
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            loadData();
+            initializeDateTime();
+            updateAllUI();
+        });
+
+        // 載入數據
+        function loadData() {
+            const savedAccounts = localStorage.getItem('accounts');
+            const savedIncomeRecords = localStorage.getItem('incomeRecords');
+            const savedExpenseRecords = localStorage.getItem('expenseRecords');
+            const savedCategories = localStorage.getItem('categories');
+
+            if (savedAccounts) accounts = JSON.parse(savedAccounts);
+            if (savedIncomeRecords) incomeRecords = JSON.parse(savedIncomeRecords);
+            if (savedExpenseRecords) expenseRecords = JSON.parse(savedExpenseRecords);
+            if (savedCategories) categories = JSON.parse(savedCategories);
+        }
+
+        // 儲存數據
+        function saveData() {
+            localStorage.setItem('accounts', JSON.stringify(accounts));
+            localStorage.setItem('incomeRecords', JSON.stringify(incomeRecords));
+            localStorage.setItem('expenseRecords', JSON.stringify(expenseRecords));
+            localStorage.setItem('categories', JSON.stringify(categories));
+        }
+
+        // 初始化日期時間
+        function initializeDateTime() {
+            const now = new Date();
+            const dateTimeString = now.toISOString().slice(0, 16);
+            document.getElementById('incomeDate').value = dateTimeString;
+            document.getElementById('expenseDate').value = dateTimeString;
+        }
+
+        // 更新所有UI
+        function updateAllUI() {
+            updateTotalAssets();
+            updateDashboard();
+            updateAccountsList();
+            updateAccountSelects();
+            updateCategorySelects();
+            updateRecentTransactions();
+            updateIncomeRecords();
+            updateExpenseRecords();
+            updateCategoriesList();
+        }
+
+        // 更新總資產
+        function updateTotalAssets() {
+            const total = accounts.reduce((sum, account) => sum + parseFloat(account.balance), 0);
+            document.getElementById('totalAssets').textContent = `NT$ ${total.toFixed(2)}`;
+            document.getElementById('dashboardTotalAssets').textContent = `NT$ ${total.toFixed(2)}`;
+        }
+
+        // 更新儀錶板
+        function updateDashboard() {
+            const now = new Date();
+            const currentMonth = now.getMonth();
+            const currentYear = now.getFullYear();
+
+            const monthIncome = incomeRecords
+                .filter(record => {
+                    const date = new Date(record.date);
+                    return date.getMonth() === currentMonth && date.getFullYear() === currentYear;
+                })
+                .reduce((sum, record) => sum + parseFloat(record.amount), 0);
+
+            const monthExpense = expenseRecords
+                .filter(record => {
+                    const date = new Date(record.date);
+                    return date.getMonth() === currentMonth && date.getFullYear() === currentYear;
+                })
+                .reduce((sum, record) => sum + parseFloat(record.amount), 0);
+
+            const monthBalance = monthIncome - monthExpense;
+
+            document.getElementById('dashboardMonthIncome').textContent = `NT$ ${monthIncome.toFixed(2)}`;
+            document.getElementById('dashboardMonthExpense').textContent = `NT$ ${monthExpense.toFixed(2)}`;
+            document.getElementById('dashboardMonthBalance').textContent = `NT$ ${monthBalance.toFixed(2)}`;
+
+            // 更新帳戶概覽
+            const accountsOverview = document.getElementById('accountsOverview');
+            if (accounts.length === 0) {
+                accountsOverview.innerHTML = `
+                    <div class="empty-state">
+                        <i class="bi bi-inbox"></i>
+                        <p>尚無帳戶記錄</p>
+                    </div>
+                `;
+            } else {
+                accountsOverview.innerHTML = accounts.map(account => `
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <div>
+                            <h6 class="mb-0">${account.name}</h6>
+                            <small class="text-muted">${account.currency}</small>
+                        </div>
+                        <div class="account-balance">${account.currency} ${parseFloat(account.balance).toFixed(2)}</div>
+                    </div>
+                `).join('');
+            }
+        }
+
+        // 顯示新增帳戶 Modal
+        function showAddAccountModal() {
+            document.getElementById('accountModalTitle').textContent = '新增帳戶';
+            document.getElementById('accountForm').reset();
+            document.getElementById('accountId').value = '';
+            const modal = new bootstrap.Modal(document.getElementById('accountModal'));
+            modal.show();
+        }
+
+        // 顯示編輯帳戶 Modal
+        function showEditAccountModal(id) {
+            const account = accounts.find(a => a.id === id);
+            if (account) {
+                document.getElementById('accountModalTitle').textContent = '編輯帳戶';
+                document.getElementById('accountId').value = account.id;
+                document.getElementById('accountName').value = account.name;
+                document.getElementById('accountBalance').value = account.balance;
+                document.getElementById('accountCurrency').value = account.currency;
+                const modal = new bootstrap.Modal(document.getElementById('accountModal'));
+                modal.show();
+            }
+        }
+
+        // 儲存帳戶
+        function saveAccount(event) {
+            event.preventDefault();
+            
+            const id = document.getElementById('accountId').value;
+            const name = document.getElementById('accountName').value;
+            const balance = parseFloat(document.getElementById('accountBalance').value);
+            const currency = document.getElementById('accountCurrency').value;
+
+            if (id) {
+                // 編輯現有帳戶
+                const index = accounts.findIndex(a => a.id === id);
+                if (index !== -1) {
+                    accounts[index] = { ...accounts[index], name, balance, currency };
+                }
+            } else {
+                // 新增帳戶
+                const newAccount = {
+                    id: Date.now().toString(),
+                    name,
+                    balance,
+                    currency,
+                    createdAt: new Date().toISOString()
+                };
+                accounts.push(newAccount);
+            }
+
+            saveData();
+            updateAllUI();
+            bootstrap.Modal.getInstance(document.getElementById('accountModal')).hide();
+        }
+
+        // 刪除帳戶
+        function deleteAccount(id) {
+            if (confirm('確定要刪除這個帳戶嗎？相關的交易記錄也會被刪除。')) {
+                accounts = accounts.filter(a => a.id !== id);
+                incomeRecords = incomeRecords.filter(r => r.accountId !== id);
+                expenseRecords = expenseRecords.filter(r => r.accountId !== id);
+                saveData();
+                updateAllUI();
+            }
+        }
+
+        // 更新帳戶列表
+        function updateAccountsList() {
+            const accountsList = document.getElementById('accountsList');
+            if (accounts.length === 0) {
+                accountsList.innerHTML = `
+                    <div class="empty-state">
+                        <i class="bi bi-piggy-bank"></i>
+                        <p>尚無帳戶記錄</p>
+                    </div>
+                `;
+            } else {
+                accountsList.innerHTML = accounts.map(account => `
+                    <div class="transaction-item">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h6 class="mb-1">${account.name}</h6>
+                                <small class="text-muted">建立於 ${new Date(account.createdAt).toLocaleString('zh-TW')}</small>
+                            </div>
+                            <div class="d-flex align-items-center">
+                                <span class="account-balance me-3">${account.currency} ${parseFloat(account.balance).toFixed(2)}</span>
+                                <button class="btn btn-sm btn-outline-primary me-2" onclick="showEditAccountModal('${account.id}')">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <button class="btn btn-sm btn-outline-danger" onclick="deleteAccount('${account.id}')">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+            }
+        }
+
+        // 更新帳戶選擇器
+        function updateAccountSelects() {
+            const selects = ['incomeAccount', 'expenseAccount', 'editAccount'];
+            selects.forEach(selectId => {
+                const select = document.getElementById(selectId);
+                const currentValue = select.value;
+                select.innerHTML = '<option value="">請選擇帳戶</option>' + 
+                    accounts.map(account => `
+                        <option value="${account.id}" ${account.id === currentValue ? 'selected' : ''}>
+                            ${account.name} (${account.currency} ${parseFloat(account.balance).toFixed(2)})
+                        </option>
+                    `).join('');
+            });
+        }
+
+        // 更新分類選擇器
+        function updateCategorySelects() {
+            const incomeSelect = document.getElementById('incomeCategory');
+            const expenseSelect = document.getElementById('expenseCategory');
+
+            incomeSelect.innerHTML = '<option value="">請選擇分類</option>' + 
+                categories.income.map(cat => `<option value="${cat}">${cat}</option>`).join('');
+
+            expenseSelect.innerHTML = '<option value="">請選擇分類</option>' + 
+                categories.expense.map(cat => `<option value="${cat}">${cat}</option>`).join('');
+        }
+
+        // 新增收入
+        function addIncome(event) {
+            event.preventDefault();
+            
+            const amount = parseFloat(document.getElementById('incomeAmount').value);
+            const date = document.getElementById('incomeDate').value;
+            const accountId = document.getElementById('incomeAccount').value;
+            const category = document.getElementById('incomeCategory').value;
+            const note = document.getElementById('incomeNote').value;
+
+            const newIncome = {
+                id: Date.now().toString(),
+                amount,
+                date,
+                accountId,
+                category,
+                note,
+                createdAt: new Date().toISOString()
+            };
+
+            incomeRecords.push(newIncome);
+
+            // 更新帳戶餘額
+            const account = accounts.find(a => a.id === accountId);
+            if (account) {
+                account.balance = parseFloat(account.balance) + amount;
+            }
+
+            saveData();
+            updateAllUI();
+            document.getElementById('incomeForm').reset();
+            initializeDateTime();
+        }
+
+        // 新增支出
+        function addExpense(event) {
+            event.preventDefault();
+            
+            const amount = parseFloat(document.getElementById('expenseAmount').value);
+            const date = document.getElementById('expenseDate').value;
+            const accountId = document.getElementById('expenseAccount').value;
+            const category = document.getElementById('expenseCategory').value;
+            const note = document.getElementById('expenseNote').value;
+
+            const newExpense = {
+                id: Date.now().toString(),
+                amount,
+                date,
+                accountId,
+                category,
+                note,
+                createdAt: new Date().toISOString()
+            };
+
+            expenseRecords.push(newExpense);
+
+            // 更新帳戶餘額
+            const account = accounts.find(a => a.id === accountId);
+            if (account) {
+                account.balance = parseFloat(account.balance) - amount;
+            }
+
+            saveData();
+            updateAllUI();
+            document.getElementById('expenseForm').reset();
+            initializeDateTime();
+        }
+
+        // 更新最近交易
+        function updateRecentTransactions() {
+            const filter = document.getElementById('recentTransactionFilter').value;
+            const container = document.getElementById('recentTransactions');
+            
+            let transactions = [];
+            
+            // 合併收入和支出記錄
+            incomeRecords.forEach(record => {
+                transactions.push({ ...record, type: 'income' });
+            });
+            
+            expenseRecords.forEach(record => {
+                transactions.push({ ...record, type: 'expense' });
+            });
+            
+            // 按日期排序
+            transactions.sort((a, b) => new Date(b.date) - new Date(a.date));
+            
+            // 根據篩選條件過濾
+            if (filter !== '3') {
+                const now = new Date();
+                let filterDate = new Date();
+                
+                switch(filter) {
+                    case 'week':
+                        filterDate.setDate(now.getDate() - 7);
+                        break;
+                    case 'month':
+                        filterDate.setMonth(now.getMonth() - 1);
+                        break;
+                    case 'year':
+                        filterDate.setFullYear(now.getFullYear() - 1);
+                        break;
+                }
+                
+                transactions = transactions.filter(t => new Date(t.date) >= filterDate);
+            } else {
+                transactions = transactions.slice(0, 3);
+            }
+            
+            if (transactions.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <i class="bi bi-clock-history"></i>
+                        <p>尚無交易記錄</p>
+                    </div>
+                `;
+            } else {
+                container.innerHTML = transactions.map(transaction => {
+                    const account = accounts.find(a => a.id === transaction.accountId);
+                    const isIncome = transaction.type === 'income';
+                    
+                    return `
+                        <div class="transaction-item">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <div class="d-flex align-items-center mb-1">
+                                        <i class="bi bi-${isIncome ? 'plus-circle text-success' : 'dash-circle text-danger'} me-2"></i>
+                                        <strong>${isIncome ? '收入' : '支出'}</strong>
+                                        <span class="category-badge bg-light text-dark ms-2">${transaction.category}</span>
+                                    </div>
+                                    <small class="text-muted">
+                                        ${account ? account.name : '未知帳戶'} • ${new Date(transaction.date).toLocaleString('zh-TW')}
+                                    </small>
+                                    ${transaction.note ? `<br><small class="text-muted">${transaction.note}</small>` : ''}
+                                </div>
+                                <div class="text-end">
+                                    <div class="fw-bold ${isIncome ? 'text-success' : 'text-danger'}">
+                                        ${isIncome ? '+' : '-'}${account ? account.currency : 'NT$'} ${parseFloat(transaction.amount).toFixed(2)}
+                                    </div>
+                                    <button class="btn btn-sm btn-outline-primary" onclick="showEditTransactionModal('${transaction.id}', '${transaction.type}')">
+                                        <i class="bi bi-pencil"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+
+        // 更新收入記錄
+        function updateIncomeRecords() {
+            const filter = document.getElementById('incomeRecordFilter').value;
+            const container = document.getElementById('incomeRecords');
+            
+            let records = [...incomeRecords];
+            records.sort((a, b) => new Date(b.date) - new Date(a.date));
+            
+            if (filter !== 'all' && filter !== '3') {
+                const now = new Date();
+                let filterDate = new Date();
+                
+                switch(filter) {
+                    case 'week':
+                        filterDate.setDate(now.getDate() - 7);
+                        break;
+                    case 'month':
+                        filterDate.setMonth(now.getMonth() - 1);
+                        break;
+                    case 'year':
+                        filterDate.setFullYear(now.getFullYear() - 1);
+                        break;
+                }
+                
+                records = records.filter(r => new Date(r.date) >= filterDate);
+            } else if (filter === '3') {
+                records = records.slice(0, 3);
+            }
+            
+            if (records.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <i class="bi bi-plus-circle"></i>
+                        <p>尚無收入記錄</p>
+                    </div>
+                `;
+            } else {
+                container.innerHTML = records.map(record => {
+                    const account = accounts.find(a => a.id === record.accountId);
+                    
+                    return `
+                        <div class="transaction-item">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <div class="d-flex align-items-center mb-1">
+                                        <i class="bi bi-plus-circle text-success me-2"></i>
+                                        <strong>${record.category}</strong>
+                                    </div>
+                                    <small class="text-muted">
+                                        ${account ? account.name : '未知帳戶'} • ${new Date(record.date).toLocaleString('zh-TW')}
+                                    </small>
+                                    ${record.note ? `<br><small class="text-muted">${record.note}</small>` : ''}
+                                </div>
+                                <div class="text-end">
+                                    <div class="fw-bold text-success">
+                                        +${account ? account.currency : 'NT$'} ${parseFloat(record.amount).toFixed(2)}
+                                    </div>
+                                    <div>
+                                        <button class="btn btn-sm btn-outline-primary me-1" onclick="showEditTransactionModal('${record.id}', 'income')">
+                                            <i class="bi bi-pencil"></i>
+                                        </button>
+                                        <button class="btn btn-sm btn-outline-danger" onclick="deleteTransaction('${record.id}', 'income')">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+
+        // 更新支出記錄
+        function updateExpenseRecords() {
+            const filter = document.getElementById('expenseRecordFilter').value;
+            const container = document.getElementById('expenseRecords');
+            
+            let records = [...expenseRecords];
+            records.sort((a, b) => new Date(b.date) - new Date(a.date));
+            
+            if (filter !== 'all' && filter !== '3') {
+                const now = new Date();
+                let filterDate = new Date();
+                
+                switch(filter) {
+                    case 'week':
+                        filterDate.setDate(now.getDate() - 7);
+                        break;
+                    case 'month':
+                        filterDate.setMonth(now.getMonth() - 1);
+                        break;
+                    case 'year':
+                        filterDate.setFullYear(now.getFullYear() - 1);
+                        break;
+                }
+                
+                records = records.filter(r => new Date(r.date) >= filterDate);
+            } else if (filter === '3') {
+                records = records.slice(0, 3);
+            }
+            
+            if (records.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <i class="bi bi-dash-circle"></i>
+                        <p>尚無支出記錄</p>
+                    </div>
+                `;
+            } else {
+                container.innerHTML = records.map(record => {
+                    const account = accounts.find(a => a.id === record.accountId);
+                    
+                    return `
+                        <div class="transaction-item">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <div class="d-flex align-items-center mb-1">
+                                        <i class="bi bi-dash-circle text-danger me-2"></i>
+                                        <strong>${record.category}</strong>
+                                    </div>
+                                    <small class="text-muted">
+                                        ${account ? account.name : '未知帳戶'} • ${new Date(record.date).toLocaleString('zh-TW')}
+                                    </small>
+                                    ${record.note ? `<br><small class="text-muted">${record.note}</small>` : ''}
+                                </div>
+                                <div class="text-end">
+                                    <div class="fw-bold text-danger">
+                                        -${account ? account.currency : 'NT$'} ${parseFloat(record.amount).toFixed(2)}
+                                    </div>
+                                    <div>
+                                        <button class="btn btn-sm btn-outline-primary me-1" onclick="showEditTransactionModal('${record.id}', 'expense')">
+                                            <i class="bi bi-pencil"></i>
+                                        </button>
+                                        <button class="btn btn-sm btn-outline-danger" onclick="deleteTransaction('${record.id}', 'expense')">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+
+        // 顯示編輯交易 Modal
+        function showEditTransactionModal(id, type) {
+            const record = type === 'income' 
+                ? incomeRecords.find(r => r.id === id)
+                : expenseRecords.find(r => r.id === id);
+            
+            if (record) {
+                document.getElementById('transactionModalTitle').textContent = `編輯${type === 'income' ? '收入' : '支出'}記錄`;
+                document.getElementById('transactionId').value = record.id;
+                document.getElementById('transactionType').value = type;
+                document.getElementById('editAmount').value = record.amount;
+                document.getElementById('editDate').value = record.date;
+                document.getElementById('editAccount').value = record.accountId;
+                document.getElementById('editNote').value = record.note || '';
+                
+                // 更新分類選項
+                const editCategorySelect = document.getElementById('editCategory');
+                const categoriesList = type === 'income' ? categories.income : categories.expense;
+                editCategorySelect.innerHTML = '<option value="">請選擇分類</option>' + 
+                    categoriesList.map(cat => `<option value="${cat}" ${cat === record.category ? 'selected' : ''}>${cat}</option>`).join('');
+                
+                updateAccountSelects();
+                
+                const modal = new bootstrap.Modal(document.getElementById('transactionModal'));
+                modal.show();
+            }
+        }
+
+        // 儲存交易
+        function saveTransaction(event) {
+            event.preventDefault();
+            
+            const id = document.getElementById('transactionId').value;
+            const type = document.getElementById('transactionType').value;
+            const amount = parseFloat(document.getElementById('editAmount').value);
+            const date = document.getElementById('editDate').value;
+            const accountId = document.getElementById('editAccount').value;
+            const category = document.getElementById('editCategory').value;
+            const note = document.getElementById('editNote').value;
+            
+            const records = type === 'income' ? incomeRecords : expenseRecords;
+            const index = records.findIndex(r => r.id === id);
+            
+            if (index !== -1) {
+                const oldRecord = records[index];
+                const oldAmount = parseFloat(oldRecord.amount);
+                const oldAccountId = oldRecord.accountId;
+                
+                // 還原舊帳戶餘額
+                const oldAccount = accounts.find(a => a.id === oldAccountId);
+                if (oldAccount) {
+                    oldAccount.balance = type === 'income' 
+                        ? parseFloat(oldAccount.balance) - oldAmount
+                        : parseFloat(oldAccount.balance) + oldAmount;
+                }
+                
+                // 更新記錄
+                records[index] = { ...oldRecord, amount, date, accountId, category, note };
+                
+                // 更新新帳戶餘額
+                const newAccount = accounts.find(a => a.id === accountId);
+                if (newAccount) {
+                    newAccount.balance = type === 'income'
+                        ? parseFloat(newAccount.balance) + amount
+                        : parseFloat(newAccount.balance) - amount;
+                }
+                
+                saveData();
+                updateAllUI();
+                bootstrap.Modal.getInstance(document.getElementById('transactionModal')).hide();
+            }
+        }
+
+        // 刪除交易
+        function deleteTransaction(id, type) {
+            if (confirm('確定要刪除這筆記錄嗎？')) {
+                const records = type === 'income' ? incomeRecords : expenseRecords;
+                const index = records.findIndex(r => r.id === id);
+                
+                if (index !== -1) {
+                    const record = records[index];
+                    const account = accounts.find(a => a.id === record.accountId);
+                    
+                    // 還原帳戶餘額
+                    if (account) {
+                        account.balance = type === 'income'
+                            ? parseFloat(account.balance) - parseFloat(record.amount)
+                            : parseFloat(account.balance) + parseFloat(record.amount);
+                    }
+                    
+                    records.splice(index, 1);
+                    saveData();
+                    updateAllUI();
+                }
+            }
+        }
+
+        // 處理統計報表標籤頁顯示
+        function handleReportsTabShow() {
+            setTimeout(() => {
+                if (!chartsInitialized) {
+                    initializeCharts();
+                    chartsInitialized = true;
+                }
+                updateReport();
+            }, 100);
+        }
+
+        // 初始化圖表
+        function initializeCharts() {
+            const trendCtx = document.getElementById('trendChart');
+            const categoryCtx = document.getElementById('categoryChart');
+            
+            if (!trendCtx || !categoryCtx) return;
+            
+            trendChart = new Chart(trendCtx.getContext('2d'), {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [
+                        {
+                            label: '總資產',
+                            data: [],
+                            borderColor: '#4f46e5',
+                            backgroundColor: 'rgba(79, 70, 229, 0.1)',
+                            tension: 0.4
+                        },
+                        {
+                            label: '收入',
+                            data: [],
+                            borderColor: '#10b981',
+                            backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                            tension: 0.4
+                        },
+                        {
+                            label: '支出',
+                            data: [],
+                            borderColor: '#ef4444',
+                            backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                            tension: 0.4
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: function(value) {
+                                    return 'NT$ ' + value.toFixed(0);
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            categoryChart = new Chart(categoryCtx.getContext('2d'), {
+                type: 'doughnut',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        data: [],
+                        backgroundColor: [
+                            '#4f46e5', '#10b981', '#f59e0b', '#ef4444',
+                            '#3b82f6', '#8b5cf6', '#ec4899', '#14b8a6'
+                        ]
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                        }
+                    }
+                }
+            });
+        }
+
+        // 更新報表
+        function updateReport() {
+            const reportType = document.querySelector('input[name="reportType"]:checked')?.value || 'daily';
+            const dateSelector = document.getElementById('dateSelector');
+            
+            // 生成日期選擇器
+            let dateSelectorHTML = '';
+            const now = new Date();
+            
+            switch(reportType) {
+                case 'daily':
+                    dateSelectorHTML = `
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <label class="form-label">選擇日期</label>
+                                <input type="date" class="form-control" id="reportDate" value="${now.toISOString().split('T')[0]}" onchange="updateReport()">
+                            </div>
+                        </div>
+                    `;
+                    break;
+                case 'weekly':
+                    dateSelectorHTML = `
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <label class="form-label">選擇週數</label>
+                                <input type="week" class="form-control" id="reportWeek" value="${getWeekString(now)}" onchange="updateReport()">
+                            </div>
+                        </div>
+                    `;
+                    break;
+                case 'monthly':
+                    dateSelectorHTML = `
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <label class="form-label">選擇月份</label>
+                                <input type="month" class="form-control" id="reportMonth" value="${now.toISOString().slice(0, 7)}" onchange="updateReport()">
+                            </div>
+                        </div>
+                    `;
+                    break;
+                case 'yearly':
+                    dateSelectorHTML = `
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <label class="form-label">選擇年份</label>
+                                <input type="number" class="form-control" id="reportYear" value="${now.getFullYear()}" min="2020" max="2030" onchange="updateReport()">
+                            </div>
+                        </div>
+                    `;
+                    break;
+            }
+            
+            dateSelector.innerHTML = dateSelectorHTML;
+            
+            // 更新圖表和數據
+            setTimeout(() => {
+                updateTrendChart();
+                updateCategoryChart();
+                updateReportAccountBalances();
+                updateReportSummary();
+            }, 100);
+        }
+
+        // 獲取週字串
+        function getWeekString(date) {
+            const year = date.getFullYear();
+            const oneJan = new Date(year, 0, 1);
+            const numberOfDays = Math.floor((date - oneJan) / (24 * 60 * 60 * 1000));
+            const weekNumber = Math.ceil((date.getDay() + 1 + numberOfDays) / 7);
+            return `${year}-W${weekNumber.toString().padStart(2, '0')}`;
+        }
+
+        // 更新趨勢圖
+        function updateTrendChart() {
+            if (!trendChart) return;
+            
+            const reportType = document.querySelector('input[name="reportType"]:checked')?.value || 'daily';
+            let labels = [];
+            let totalAssetsData = [];
+            let incomeData = [];
+            let expenseData = [];
+            
+            // 根據報表類型生成數據
+            switch(reportType) {
+                case 'daily':
+                    const selectedDate = document.getElementById('reportDate')?.value;
+                    if (selectedDate) {
+                        labels = ['00:00', '06:00', '12:00', '18:00', '24:00'];
+                        
+                        // 計算當日的總收入和總支出
+                        const dayIncome = incomeRecords
+                            .filter(r => new Date(r.date).toDateString() === new Date(selectedDate).toDateString())
+                            .reduce((sum, r) => sum + parseFloat(r.amount), 0);
+                        
+                        const dayExpense = expenseRecords
+                            .filter(r => new Date(r.date).toDateString() === new Date(selectedDate).toDateString())
+                            .reduce((sum, r) => sum + parseFloat(r.amount), 0);
+                        
+                        const totalAssets = accounts.reduce((sum, a) => sum + parseFloat(a.balance), 0);
+                        
+                        // 為每個時間點分配數據
+                        for (let i = 0; i < 5; i++) {
+                            incomeData.push(dayIncome);
+                            expenseData.push(dayExpense);
+                            totalAssetsData.push(totalAssets);
+                        }
+                    }
+                    break;
+                    
+                case 'weekly':
+                    const selectedWeek = document.getElementById('reportWeek')?.value;
+                    if (selectedWeek) {
+                        const [year, week] = selectedWeek.split('-W');
+                        const startDate = getStartDateOfWeek(parseInt(year), parseInt(week));
+                        
+                        labels = ['週一', '週二', '週三', '週四', '週五', '週六', '週日'];
+                        
+                        for (let i = 0; i < 7; i++) {
+                            const date = new Date(startDate);
+                            date.setDate(startDate.getDate() + i);
+                            
+                            const dayIncome = incomeRecords
+                                .filter(r => {
+                                    const rDate = new Date(r.date);
+                                    return rDate.toDateString() === date.toDateString();
+                                })
+                                .reduce((sum, r) => sum + parseFloat(r.amount), 0);
+                            
+                            const dayExpense = expenseRecords
+                                .filter(r => {
+                                    const rDate = new Date(r.date);
+                                    return rDate.toDateString() === date.toDateString();
+                                })
+                                .reduce((sum, r) => sum + parseFloat(r.amount), 0);
+                            
+                            const totalAssets = accounts.reduce((sum, a) => sum + parseFloat(a.balance), 0);
+                            
+                            incomeData.push(dayIncome);
+                            expenseData.push(dayExpense);
+                            totalAssetsData.push(totalAssets);
+                        }
+                    }
+                    break;
+                    
+                case 'monthly':
+                    const selectedMonth = document.getElementById('reportMonth')?.value;
+                    if (selectedMonth) {
+                        const [year, month] = selectedMonth.split('-');
+                        const daysInMonth = new Date(parseInt(year), parseInt(month), 0).getDate();
+                        
+                        // 生成週標籤
+                        const weeks = Math.ceil(daysInMonth / 7);
+                        for (let i = 1; i <= weeks; i++) {
+                            labels.push(`第${i}週`);
+                        }
+                        
+                        // 計算每週數據
+                        for (let i = 0; i < weeks; i++) {
+                            const startDay = i * 7 + 1;
+                            const endDay = Math.min((i + 1) * 7, daysInMonth);
+                            
+                            const weekIncome = incomeRecords
+                                .filter(r => {
+                                    const rDate = new Date(r.date);
+                                    return rDate.getFullYear() === parseInt(year) &&
+                                           rDate.getMonth() === parseInt(month) - 1 &&
+                                           rDate.getDate() >= startDay &&
+                                           rDate.getDate() <= endDay;
+                                })
+                                .reduce((sum, r) => sum + parseFloat(r.amount), 0);
+                            
+                            const weekExpense = expenseRecords
+                                .filter(r => {
+                                    const rDate = new Date(r.date);
+                                    return rDate.getFullYear() === parseInt(year) &&
+                                           rDate.getMonth() === parseInt(month) - 1 &&
+                                           rDate.getDate() >= startDay &&
+                                           rDate.getDate() <= endDay;
+                                })
+                                .reduce((sum, r) => sum + parseFloat(r.amount), 0);
+                            
+                            const totalAssets = accounts.reduce((sum, a) => sum + parseFloat(a.balance), 0);
+                            
+                            incomeData.push(weekIncome);
+                            expenseData.push(weekExpense);
+                            totalAssetsData.push(totalAssets);
+                        }
+                    }
+                    break;
+                    
+                case 'yearly':
+                    const selectedYear = document.getElementById('reportYear')?.value;
+                    if (selectedYear) {
+                        labels = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'];
+                        
+                        for (let i = 0; i < 12; i++) {
+                            const monthIncome = incomeRecords
+                                .filter(r => {
+                                    const rDate = new Date(r.date);
+                                    return rDate.getFullYear() === parseInt(selectedYear) &&
+                                           rDate.getMonth() === i;
+                                })
+                                .reduce((sum, r) => sum + parseFloat(r.amount), 0);
+                            
+                            const monthExpense = expenseRecords
+                                .filter(r => {
+                                    const rDate = new Date(r.date);
+                                    return rDate.getFullYear() === parseInt(selectedYear) &&
+                                           rDate.getMonth() === i;
+                                })
+                                .reduce((sum, r) => sum + parseFloat(r.amount), 0);
+                            
+                            const totalAssets = accounts.reduce((sum, a) => sum + parseFloat(a.balance), 0);
+                            
+                            incomeData.push(monthIncome);
+                            expenseData.push(monthExpense);
+                            totalAssetsData.push(totalAssets);
+                        }
+                    }
+                    break;
+            }
+            
+            // 更新圖表
+            trendChart.data.labels = labels;
+            trendChart.data.datasets[0].data = totalAssetsData;
+            trendChart.data.datasets[1].data = incomeData;
+            trendChart.data.datasets[2].data = expenseData;
+            trendChart.update();
+        }
+
+        // 獲取週的開始日期
+        function getStartDateOfWeek(year, week) {
+            const date = new Date(year, 0, 1);
+            const dayOfWeek = date.getDay();
+            const diff = date.getDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1);
+            const startDate = new Date(date.setDate(diff));
+            startDate.setDate(startDate.getDate() + (week - 1) * 7);
+            return startDate;
+        }
+
+        // 更新分類圖表
+        function updateCategoryChart() {
+            if (!categoryChart) return;
+            
+            const categoryType = document.getElementById('categoryType')?.value || 'expense';
+            const reportType = document.querySelector('input[name="reportType"]:checked')?.value || 'daily';
+            
+            let records = categoryType === 'income' ? incomeRecords : expenseRecords;
+            let filteredRecords = [];
+            
+            // 根據報表類型過濾記錄
+            switch(reportType) {
+                case 'daily':
+                    const selectedDate = document.getElementById('reportDate')?.value;
+                    if (selectedDate) {
+                        filteredRecords = records.filter(r => {
+                            const rDate = new Date(r.date);
+                            return rDate.toDateString() === new Date(selectedDate).toDateString();
+                        });
+                    }
+                    break;
+                    
+                case 'weekly':
+                    const selectedWeek = document.getElementById('reportWeek')?.value;
+                    if (selectedWeek) {
+                        const [year, week] = selectedWeek.split('-W');
+                        const startDate = getStartDateOfWeek(parseInt(year), parseInt(week));
+                        const endDate = new Date(startDate);
+                        endDate.setDate(startDate.getDate() + 6);
+                        
+                        filteredRecords = records.filter(r => {
+                            const rDate = new Date(r.date);
+                            return rDate >= startDate && rDate <= endDate;
+                        });
+                    }
+                    break;
+                    
+                case 'monthly':
+                    const selectedMonth = document.getElementById('reportMonth')?.value;
+                    if (selectedMonth) {
+                        const [year, month] = selectedMonth.split('-');
+                        filteredRecords = records.filter(r => {
+                            const rDate = new Date(r.date);
+                            return rDate.getFullYear() === parseInt(year) &&
+                                   rDate.getMonth() === parseInt(month) - 1;
+                        });
+                    }
+                    break;
+                    
+                case 'yearly':
+                    const selectedYear = document.getElementById('reportYear')?.value;
+                    if (selectedYear) {
+                        filteredRecords = records.filter(r => {
+                            const rDate = new Date(r.date);
+                            return rDate.getFullYear() === parseInt(selectedYear);
+                        });
+                    }
+                    break;
+            }
+            
+            // 計算分類統計
+            const categoryStats = {};
+            filteredRecords.forEach(record => {
+                if (!categoryStats[record.category]) {
+                    categoryStats[record.category] = 0;
+                }
+                categoryStats[record.category] += parseFloat(record.amount);
+            });
+            
+            const labels = Object.keys(categoryStats);
+            const data = Object.values(categoryStats);
+            
+            categoryChart.data.labels = labels;
+            categoryChart.data.datasets[0].data = data;
+            categoryChart.update();
+        }
+
+        // 更新報表帳戶餘額
+        function updateReportAccountBalances() {
+            const container = document.getElementById('reportAccountBalances');
+            
+            if (accounts.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <i class="bi bi-piggy-bank"></i>
+                        <p>尚無帳戶記錄</p>
+                    </div>
+                `;
+            } else {
+                container.innerHTML = accounts.map(account => `
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <div>
+                            <h6 class="mb-0">${account.name}</h6>
+                            <small class="text-muted">${account.currency}</small>
+                        </div>
+                        <div class="account-balance">${account.currency} ${parseFloat(account.balance).toFixed(2)}</div>
+                    </div>
+                `).join('');
+            }
+        }
+
+        // 更新報表摘要
+        function updateReportSummary() {
+            const container = document.getElementById('reportSummary');
+            const reportType = document.querySelector('input[name="reportType"]:checked')?.value || 'daily';
+            
+            let filteredIncome = [];
+            let filteredExpense = [];
+            
+            // 根據報表類型過濾記錄
+            switch(reportType) {
+                case 'daily':
+                    const selectedDate = document.getElementById('reportDate')?.value;
+                    if (selectedDate) {
+                        filteredIncome = incomeRecords.filter(r => {
+                            const rDate = new Date(r.date);
+                            return rDate.toDateString() === new Date(selectedDate).toDateString();
+                        });
+                        filteredExpense = expenseRecords.filter(r => {
+                            const rDate = new Date(r.date);
+                            return rDate.toDateString() === new Date(selectedDate).toDateString();
+                        });
+                    }
+                    break;
+                    
+                case 'weekly':
+                    const selectedWeek = document.getElementById('reportWeek')?.value;
+                    if (selectedWeek) {
+                        const [year, week] = selectedWeek.split('-W');
+                        const startDate = getStartDateOfWeek(parseInt(year), parseInt(week));
+                        const endDate = new Date(startDate);
+                        endDate.setDate(startDate.getDate() + 6);
+                        
+                        filteredIncome = incomeRecords.filter(r => {
+                            const rDate = new Date(r.date);
+                            return rDate >= startDate && rDate <= endDate;
+                        });
+                        filteredExpense = expenseRecords.filter(r => {
+                            const rDate = new Date(r.date);
+                            return rDate >= startDate && rDate <= endDate;
+                        });
+                    }
+                    break;
+                    
+                case 'monthly':
+                    const selectedMonth = document.getElementById('reportMonth')?.value;
+                    if (selectedMonth) {
+                        const [year, month] = selectedMonth.split('-');
+                        filteredIncome = incomeRecords.filter(r => {
+                            const rDate = new Date(r.date);
+                            return rDate.getFullYear() === parseInt(year) &&
+                                   rDate.getMonth() === parseInt(month) - 1;
+                        });
+                        filteredExpense = expenseRecords.filter(r => {
+                            const rDate = new Date(r.date);
+                            return rDate.getFullYear() === parseInt(year) &&
+                                   rDate.getMonth() === parseInt(month) - 1;
+                        });
+                    }
+                    break;
+                    
+                case 'yearly':
+                    const selectedYear = document.getElementById('reportYear')?.value;
+                    if (selectedYear) {
+                        filteredIncome = incomeRecords.filter(r => {
+                            const rDate = new Date(r.date);
+                            return rDate.getFullYear() === parseInt(selectedYear);
+                        });
+                        filteredExpense = expenseRecords.filter(r => {
+                            const rDate = new Date(r.date);
+                            return rDate.getFullYear() === parseInt(selectedYear);
+                        });
+                    }
+                    break;
+            }
+            
+            const totalIncome = filteredIncome.reduce((sum, r) => sum + parseFloat(r.amount), 0);
+            const totalExpense = filteredExpense.reduce((sum, r) => sum + parseFloat(r.amount), 0);
+            const netBalance = totalIncome - totalExpense;
+            
+            container.innerHTML = `
+                <div class="row g-3">
+                    <div class="col-6">
+                        <div class="text-center">
+                            <h6 class="text-muted mb-1">總收入</h6>
+                            <h4 class="text-success mb-0">NT$ ${totalIncome.toFixed(2)}</h4>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="text-center">
+                            <h6 class="text-muted mb-1">總支出</h6>
+                            <h4 class="text-danger mb-0">NT$ ${totalExpense.toFixed(2)}</h4>
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <div class="text-center">
+                            <h6 class="text-muted mb-1">淨收支</h6>
+                            <h4 class="${netBalance >= 0 ? 'text-success' : 'text-danger'} mb-0">
+                                ${netBalance >= 0 ? '+' : ''}NT$ ${netBalance.toFixed(2)}
+                            </h4>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // 更新分類列表
+        function updateCategoriesList() {
+            const incomeList = document.getElementById('incomeCategoriesList');
+            const expenseList = document.getElementById('expenseCategoriesList');
+            
+            if (incomeList) {
+                incomeList.innerHTML = categories.income.map((cat, index) => `
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span>${cat}</span>
+                        <button class="btn btn-sm btn-outline-danger" onclick="deleteIncomeCategory(${index})">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </div>
+                `).join('');
+            }
+            
+            if (expenseList) {
+                expenseList.innerHTML = categories.expense.map((cat, index) => `
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span>${cat}</span>
+                        <button class="btn btn-sm btn-outline-danger" onclick="deleteExpenseCategory(${index})">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </div>
+                `).join('');
+            }
+        }
+
+        // 新增收入分類
+        function addIncomeCategory() {
+            const input = document.getElementById('newIncomeCategory');
+            const category = input.value.trim();
+            
+            if (category && !categories.income.includes(category)) {
+                categories.income.push(category);
+                saveData();
+                updateCategoriesList();
+                updateCategorySelects();
+                input.value = '';
+            }
+        }
+
+        // 新增支出分類
+        function addExpenseCategory() {
+            const input = document.getElementById('newExpenseCategory');
+            const category = input.value.trim();
+            
+            if (category && !categories.expense.includes(category)) {
+                categories.expense.push(category);
+                saveData();
+                updateCategoriesList();
+                updateCategorySelects();
+                input.value = '';
+            }
+        }
+
+        // 刪除收入分類
+        function deleteIncomeCategory(index) {
+            if (confirm('確定要刪除這個分類嗎？使用此分類的記錄不會被刪除。')) {
+                categories.income.splice(index, 1);
+                saveData();
+                updateCategoriesList();
+                updateCategorySelects();
+            }
+        }
+
+        // 刪除支出分類
+        function deleteExpenseCategory(index) {
+            if (confirm('確定要刪除這個分類嗎？使用此分類的記錄不會被刪除。')) {
+                categories.expense.splice(index, 1);
+                saveData();
+                updateCategoriesList();
+                updateCategorySelects();
+            }
+        }
+
+        // 匯出資料
+        function exportData(format) {
+            const data = {
+                accounts,
+                incomeRecords,
+                expenseRecords,
+                categories,
+                exportDate: new Date().toISOString()
+            };
+            
+            if (format === 'json') {
+                const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `finance-data-${new Date().toISOString().split('T')[0]}.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+            } else if (format === 'csv') {
+                // 匯出交易記錄為 CSV
+                let csv = '類型,日期,帳戶,分類,金額,備註\n';
+                
+                incomeRecords.forEach(record => {
+                    const account = accounts.find(a => a.id === record.accountId);
+                    csv += `收入,${record.date},${account ? account.name : ''},${record.category},${record.amount},"${record.note || ''}"\n`;
+                });
+                
+                expenseRecords.forEach(record => {
+                    const account = accounts.find(a => a.id === record.accountId);
+                    csv += `支出,${record.date},${account ? account.name : ''},${record.category},${record.amount},"${record.note || ''}"\n`;
+                });
+                
+                const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `finance-records-${new Date().toISOString().split('T')[0]}.csv`;
+                a.click();
+                URL.revokeObjectURL(url);
+            }
+        }
+
+        // 清除所有資料
+        function clearAllData() {
+            if (confirm('確定要清除所有資料嗎？此操作無法復原！')) {
+                if (confirm('請再次確認：您真的要清除所有資料嗎？')) {
+                    localStorage.clear();
+                    accounts = [];
+                    incomeRecords = [];
+                    expenseRecords = [];
+                    categories = {
+                        income: ['薪水', '家教', '股息', '獎金', '禮金', '其他'],
+                        expense: ['飲食', '交通', '娛樂', '學習', '工具', '醫療', '其他']
+                    };
+                    updateAllUI();
+                }
+            }
+        }
+    </script>
+</body>
+</html>
